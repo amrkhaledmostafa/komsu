@@ -1,0 +1,97 @@
+{
+  "version": "2026-12-12",
+  "sources": {
+    "data/raw/listings.csv.gz": "48f774c45179abd7bfde7b8eecf4be6d58671fc5acdbbac4025d8e93cd1fce74",
+    "data/raw/calendar.csv": "433420112304dc05b24ddb19c3c08c506ff0d1f9c2163715c57de4c068f0cb05",
+    "data/raw/reference/hicp.csv": "18c1f23521d6c3f353fa034e82d54ce64dc58582a7b8884b02d94799e37861f8",
+    "data/raw/reference/rail.csv": "a1be5e97ea7991d0c5d3ff8f35d8f0d52af1d297796d399a622706e8df81751c",
+    "data/raw/snapshots/2025-12-30/calendar.csv.gz": "0254694f2550433a33ad22f7bf5e1e1c361693514aa4ba4452752bfc6336808a",
+    "data/raw/snapshots/2025-12-30/listings.csv.gz": "45fc9436a715834d95cdd3ded6a991f113b16d1254b89423f0c279d03c6b96ff",
+    "data/raw/snapshots/2026-03-31/calendar.csv.gz": "30792603ea59546c68c73b11ea435263c81c76191ca8df1bad8b936447f2813a",
+    "data/raw/snapshots/2026-03-31/listings.csv.gz": "393811b8661a92013003ba6f30ad929998eaa01c6b9e999b3d1b5d832899d019",
+    "data/raw/snapshots/2026-06-30/calendar.csv.gz": "f44aab3e2c1f82c256c0ecc6602b811b261ddc36def411639fda97d7212ad942",
+    "data/raw/snapshots/2026-06-30/listings.csv.gz": "496db43edf236a53737bfe2f0f868ad4f812ff5db0f61798dba7de4ee4769dff",
+    "data/raw/snapshots/2026-09-25/calendar.csv.gz": "fafb934356a7872fca330f0073e6d8fc7c2ff6925be84c714440ab40893380e7",
+    "data/raw/snapshots/2026-09-25/listings.csv.gz": "31f2e0429015e9111e06360f0124e2b4c6b1f24ac0d1b702290f4572e4bb8d21",
+    "data/raw/athens/2026-06-28/calendar.csv.gz": "b432f5b2784a810610cd9d18c5b585159c1a82ddd012574d1e2c8b71538c67ca",
+    "data/raw/athens/2026-06-28/listings.csv.gz": "86430d93072767f0496de370854afd987b1f8fec02c86788a06de6c01802cc92",
+    "data/raw/athens/2026-09-22/calendar.csv.gz": "a6d925c7a0563aac29019048cb4edb764e2ada680dddfb595e38de2e5559c615",
+    "data/raw/athens/2026-09-22/listings.csv.gz": "192d5ffba10050bb01aa788332e86c2eb1dc25056514c2ecb114c49cfb7ccde1"
+  },
+  "results": {
+    "legacy": {
+      "listings": 23485,
+      "quality_checks": 11,
+      "calendar_rows": 8572617,
+      "monthly_rows": 13,
+      "listing_month_rows": 118313
+    },
+    "istanbul": {
+      "snapshots": 4,
+      "observations": 36013817,
+      "complete_histories": 890914,
+      "transitions": [
+        [
+          3354493,
+          12263,
+          2594228,
+          249645,
+          361924
+        ],
+        [
+          3198719,
+          11651,
+          2462960,
+          222787,
+          342370
+        ],
+        [
+          6634241,
+          23988,
+          5185392,
+          385847,
+          600486
+        ]
+      ]
+    },
+    "forecast": [
+      [
+        0.12062855,
+        0.11487354,
+        3198719
+      ],
+      [
+        0.10780664,
+        0.10517334,
+        6634241
+      ]
+    ],
+    "pair_comparison": [
+      6634241,
+      385847,
+      600486
+    ],
+    "athens": {
+      "snapshots": 2,
+      "observations": 10756929,
+      "complete_histories": 3801604,
+      "transitions": [
+        [
+          3801604,
+          13676,
+          2808499,
+          463939,
+          348634
+        ]
+      ]
+    },
+    "research_example": {
+      "holiday_gap": 0.04492834,
+      "eligible_references": 10,
+      "at_least_as_extreme": 1,
+      "matched_gap": 0.00745273,
+      "missing_lower": -0.12308325,
+      "missing_upper": 0.08992758
+    }
+  }
+}

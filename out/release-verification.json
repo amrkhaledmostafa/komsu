@@ -1,0 +1,81 @@
+{
+  "version": "2026-12-12",
+  "inputs": 16,
+  "status": "Verified",
+  "actual": {
+    "legacy": {
+      "listings": 23485,
+      "quality_checks": 11,
+      "calendar_rows": 8572617,
+      "monthly_rows": 13,
+      "listing_month_rows": 118313
+    },
+    "istanbul": {
+      "snapshots": 4,
+      "observations": 36013817,
+      "complete_histories": 890914,
+      "transitions": [
+        [
+          3354493,
+          12263,
+          2594228,
+          249645,
+          361924
+        ],
+        [
+          3198719,
+          11651,
+          2462960,
+          222787,
+          342370
+        ],
+        [
+          6634241,
+          23988,
+          5185392,
+          385847,
+          600486
+        ]
+      ]
+    },
+    "forecast": [
+      [
+        0.12062855463995907,
+        0.11487354420604527,
+        3198719
+      ],
+      [
+        0.10780664399836658,
+        0.1051733418812346,
+        6634241
+      ]
+    ],
+    "research_example": {
+      "holiday_gap": 0.04492833517089306,
+      "eligible_references": 10,
+      "at_least_as_extreme": 1,
+      "matched_gap": 0.00745272990884017,
+      "missing_lower": -0.12308324936513766,
+      "missing_upper": 0.08992758331685359
+    },
+    "pair_comparison": [
+      6634241,
+      385847,
+      600486
+    ],
+    "athens": {
+      "snapshots": 2,
+      "observations": 10756929,
+      "complete_histories": 3801604,
+      "transitions": [
+        [
+          3801604,
+          13676,
+          2808499,
+          463939,
+          348634
+        ]
+      ]
+    }
+  }
+}
