@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Komşu Prime · Insights{% endblock %}
+{% block attribution %}Source <a href="https://insideairbnb.com/get-the-data/">Inside Airbnb</a> · Istanbul{% endblock %}
+{% block body %}
+{% macro percent(value) %}{{ '{:.1%}'.format(value) if value is not none else '—' }}{% endmacro %}
+<h1>When does availability change?</h1>
+<p>Compare matched Istanbul listing-nights by how far away the stay was at the end of an interval.</p>
+<section class="card">
+  <h2>Changes by time until stay</h2>
+  <form method="get" class="snapshot-filters">
+    <label>Snapshot interval <select name="interval">
+      {% for start, end in data.intervals %}
+      <option value="{{ end }}"{% if data.selected == end|string %} selected{% endif %}>{{ start }} to {{ end }}</option>
+      {% endfor %}
+    </select></label>
+    <label>District <select name="district"><option value="">All districts</option>
+      {% for option in data.districts %}<option{% if district == option %} selected{% endif %}>{{ option }}</option>{% endfor %}
+    </select></label>
+    <label>Room type <select name="room"><option value="">All room types</option>
+      {% for option in data.rooms %}<option{% if room == option %} selected{% endif %}>{{ option }}</option>{% endfor %}
+    </select></label>
+    <button type="submit">Apply filters</button>
+  </form>
+  <p>District and room type come from the earlier snapshot. Each rate uses nights that started in that state.</p>
+  {% if data.rows %}
+  <div class="scroll"><table class="data">
+    <thead><tr><th scope="col">Time until stay</th><th scope="col">Matched nights</th>
+      <th scope="col">Available to unavailable</th><th scope="col">Unavailable to available</th></tr></thead>
+    <tbody>{% for band, pairs, changed, initial, closed in data.rows %}
+      <tr><th scope="row">{{ data.bands[band] }}</th><td>{{ '{:,}'.format(pairs) }}</td>
+        <td>{{ percent(closed / initial if initial else none) }} ({{ '{:,}'.format(closed) }}/{{ '{:,}'.format(initial) }})</td>
+        <td>{{ percent((changed - closed) / (pairs - initial) if pairs > initial else none) }} ({{ '{:,}'.format(changed - closed) }}/{{ '{:,}'.format(pairs - initial) }})</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p>No matched nights for this selection.</p>{% endif %}
+</section>
+<section class="card">
+  <h2>Can earlier observations predict a change?</h2>
+  {% if data.model %}
+  {% set model = data.model %}
+  <p>The citywide experiment learns from {{ "{:,}".format(model.training_rows) }} earlier matched listing-night records
+    whose outcomes were known by {{ model.cutoff }}. It tests on {{ "{:,}".format(model.total) }} records between
+    {{ model.cutoff }} and {{ model.end }}. Of those, {{ "{:,}".format(model.changed) }} changed state.</p>
+  <div class="scroll"><table class="data">
+    <thead><tr><th scope="col">Method</th><th scope="col">Brier score ↓</th>
+      <th scope="col">Changes flagged</th><th scope="col">Recall of actual changes</th><th scope="col">Precision of flags</th></tr></thead>
+    <tbody><tr><th scope="row">Last state persists</th><td>{{ '%.4f'|format(model.baseline_brier) }}</td><td>0</td>
+        <td>{{ '0.0%' if model.changed else '—' }}</td><td>—</td></tr>
+      <tr><th scope="row">Historical transition rates</th><td>{{ '%.4f'|format(model.model_brier) }}</td>
+        <td>{{ "{:,}".format(model.flagged) }}</td><td>{{ percent(model.model_recall) }}</td><td>{{ percent(model.model_precision) }}</td></tr>
+    </tbody>
+  </table></div>
+  <p>The model uses starting availability, room type, and time until stay as of the earlier snapshot.
+    A flag means the predicted probability reached the training change rate of {{ percent(model.threshold) }}.
+    Brier score measures probability error. Lower is better.</p>
+  <h3>Rolling holdouts and the stronger baseline</h3>
+  <p>The historical state baseline uses only how often each starting state changed in earlier training intervals.</p>
+  <div class="scroll"><table class="data">
+    <thead><tr><th>Holdout</th><th>Matched</th><th>Persistence</th><th>Historical state rate</th><th>Lead-time and room model</th></tr></thead>
+    <tbody>{% for fold in data.folds %}<tr>
+      <td>{{ fold.cutoff }} to {{ fold.end }}</td><td>{{ "{:,}".format(fold.total) }}</td>
+      <td>{{ "%.4f"|format(fold.baseline_brier) }}</td><td>{{ "%.4f"|format(fold.state_brier) }}</td>
+      <td>{{ "%.4f"|format(fold.model_brier) }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% if district or room %}
+  <h3>Latest holdout for the selected district and room type</h3>
+  {% if data.segment %}
+  <p>{{ "{:,}".format(data.segment.total) }} matched nights · historical state baseline
+    {{ "%.4f"|format(data.segment.state_brier) }} Brier · lead-time model {{ "%.4f"|format(data.segment.model_brier) }} Brier.</p>
+  {% else %}<p>No holdout records for these filters.</p>{% endif %}
+  {% endif %}
+  <h3>Calibration on the latest holdout</h3>
+  {{ calibration | safe }}
+  <h3>Change alert threshold</h3>
+  <form method="get" class="snapshot-filters">
+    <input type="hidden" name="district" value="{{ district }}">
+    <input type="hidden" name="room" value="{{ room }}">
+    <input type="hidden" name="interval" value="{{ data.selected }}">
+    <label>Threshold <select name="threshold">
+      {% for choice in model.cutoffs %}
+      <option value="{{ choice[0] }}"{% if choice == selected %} selected{% endif %}>{{ percent(choice[0]) }}</option>
+      {% endfor %}
+    </select></label><button type="submit">Recalculate flags</button>
+  </form>
+  <p>{{ "{:,}".format(selected[1]) }} flagged · {{ percent(selected[2]) }} recall · {{ percent(selected[3]) }} precision.</p>
+  {% else %}<p>At least three snapshots with overlapping stays are needed for a chronological backtest.</p>{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Komşu Prime · Forecast explorer{% endblock %}
+{% macro pct(p) %}{{ '{:.1%}'.format(p) if p is not none else '—' }}{% endmacro %}
+{% block body %}
+<h1>Forecast an Istanbul stay date</h1>
+<p>Browse the sealed forecast based on the {{ data.baseline }} snapshot. The prediction is the chance that availability changes by the next snapshot.</p>
+<section class="card">
+  <h2>Explore a date</h2>
+  <form class="snapshot-filters" method="get">
+    <label>District <select name="district"><option value="">All districts</option>
+      {% for option in data.districts %}<option{% if district==option %} selected{% endif %}>{{ option }}</option>{% endfor %}
+    </select></label>
+    <label>Room type <select name="room"><option value="">All room types</option>
+      {% for option in data.rooms %}<option{% if room==option %} selected{% endif %}>{{ option }}</option>{% endfor %}
+    </select></label>
+    <label>Stay date <input name="stay_date" type="date" required value="{{ data.stay }}"></label>
+    <label>Listing ID (optional) <input name="listing_id" inputmode="numeric" pattern="[0-9]+"></label>
+    <button type="submit">Show forecast</button>
+  </form>
+  {% if data.totals[0] %}
+  <p><strong>{{ '{:,}'.format(data.totals[0]) }}</strong> forecasts for {{ data.stay }} in this selection.
+    Of {{ '{:,}'.format(data.totals[1]) }} initially available nights, the average predicted chance of becoming unavailable is {{ pct(data.totals[2]) }}.
+    Of {{ '{:,}'.format(data.totals[0]-data.totals[1]) }} initially unavailable nights, the average predicted chance of becoming available is {{ pct(data.totals[3]) }}.</p>
+  {% else %}
+  <p>No sealed forecasts for this selection. This commitment covers eligible stay dates from {{ data.window_start }} through {{ data.window_end }}.</p>
+  {% endif %}
+  {% if data.record %}
+    {% set id, initial, probability, baseline, name, category = data.record %}
+    <h2>Listing {{ id }}</h2>
+    <p>{{ name }} · {{ category }} · {{ data.stay }}</p>
+    <p>Observed state on {{ data.baseline }} was <strong>{{ 'available' if initial else 'unavailable' }}</strong>.
+       Predicted chance that it {{ 'becomes unavailable' if initial else 'becomes available' }} by next observation is
+       <strong>{{ pct(probability) }}</strong>. The historical state-rate baseline was {{ pct(baseline) }}.</p>
+  {% elif data.listing_id %}
+    <p>No forecast was sealed for that listing and stay date.</p>
+  {% endif %}
+  <p>Commitment <code class="fingerprint">{{ data.seal }}</code>.
+    <a href="{{ url_for('challenges_dashboard') }}">{{ 'View scored outcome' if data.report else 'See pending outcome' }}</a> ·
+    <a href="{{ url_for('snapshot_insights') }}">See historical performance</a></p>
+</section>
+<section class="card">
+  <h2>One-year calendar coverage</h2>
+  <p>These rows show what was on the calendar on {{ data.baseline }}, within the first 365 days of stays. The first and last months can be partial.</p>
+  <div class="scroll"><table class="data">
+    <thead><tr><th>Stay month</th><th>Observed listing-nights</th><th>Unavailable at baseline</th></tr></thead>
+    <tbody>{% for month,nights,closed in data.coverage %}
+      <tr><th>{{ month.strftime('%B %Y') }}</th><td>{{ '{:,}'.format(nights) }}</td><td>{{ pct(closed/nights) }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <p>Availability records include nights blocked by hosts and booked by guests.</p>
+</section>
+{% endblock %}

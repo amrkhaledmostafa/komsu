@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Komşu Prime · Timeline{% endblock %}
+{% block attribution %}Source <a href="https://insideairbnb.com/get-the-data/">Inside Airbnb</a> · Istanbul{% endblock %}
+{% block body %}
+<h1>Availability over time</h1>
+<p>Track the same Istanbul listing and stay date across {{ data.inventory | length }} dated calendar snapshots.
+Availability is observed on each snapshot date. A night marked unavailable may have been booked or blocked by the host.</p>
+{% macro number(value) %}{{ '{:,}'.format(value) }}{% endmacro %}
+<section class="card" id="history">
+  <h2>Follow a listing-night</h2>
+  <form method="get" class="snapshot-filters" action="{{ url_for('timeline_dashboard') }}#history">
+    <label>Listing ID <input name="listing_id" inputmode="numeric" pattern="[0-9]+" required value="{{ data.listing_id or '' }}"></label>
+    <label>Stay date <input name="stay_date" type="date" required value="{{ data.stay_date or '' }}"></label>
+    <button type="submit">Show history</button>
+  </form>
+  {% if data.history %}
+  <p>Listing <strong>{{ data.listing_id }}</strong> · stay on <strong>{{ data.stay_date }}</strong></p>
+  <div class="scroll"><table class="data">
+    <thead><tr><th scope="col">Snapshot</th><th scope="col">Observed status</th><th scope="col">Listing price (TRY)</th>
+      <th scope="col">District</th><th scope="col">Room type</th></tr></thead>
+    <tbody>{% for day, available, price, district, room in data.history %}
+      <tr><th scope="row">{{ day }}</th><td>{{ 'Available' if available else ('Unavailable' if available is sameas false else 'Unobserved') }}</td>
+        <td>{{ '{:,.2f}'.format(price) if price is not none else '—' }}</td><td>{{ district or '—' }}</td><td>{{ room or '—' }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <p>Listing prices are recorded at the snapshot level. They apply to the listing, with no nightly price in these calendars.</p>
+  {% else %}<p>Enter a listing and stay date to view its history.</p>{% endif %}
+</section>
+<section class="card">
+  <h2>What changed between consecutive snapshots?</h2>
+  <p>Each row counts the listings and stay dates that occur in both snapshots for that interval. The overlap varies by interval.</p>
+  <div class="scroll"><table class="data">
+    <thead><tr><th scope="col">From</th><th scope="col">To</th><th scope="col">Matched listing-nights</th>
+      <th scope="col">Listings</th><th scope="col">Became unavailable</th><th scope="col">Became available</th></tr></thead>
+    <tbody>{% for earlier, later, pairs, listings, initial, closed, opened in data.transitions %}
+      <tr><td>{{ earlier }}</td><td>{{ later }}</td><td>{{ number(pairs) }}</td><td>{{ number(listings) }}</td>
+        <td>{{ number(closed) }}{% if initial %} ({{ '{:.1%}'.format(closed/initial) }} of {{ number(initial) }} initially available){% endif %}</td>
+        <td>{{ number(opened) }}{% if pairs-initial %} ({{ '{:.1%}'.format(opened/(pairs-initial)) }} of {{ number(pairs-initial) }} initially unavailable){% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+<section class="card">
+  <h2>Listing-nights observed in every snapshot</h2>
+  {% if total %}
+  <p><strong>{{ number(total) }}</strong> had a complete history, and <strong>{{ number(reversed_count) }}</strong>
+    switched state at least twice ({{ '{:.1%}'.format(reversed_count/total) }}).</p>
+  <p>Read each sequence from oldest to newest. A means available and U means unavailable.</p>
+  <div class="scroll"><table class="data">
+    <thead><tr><th scope="col">Sequence</th><th scope="col">Changes observed</th><th scope="col">Listing-nights</th><th scope="col">Share</th></tr></thead>
+    <tbody>{% for sequence, changes, nights in patterns %}
+      <tr><td><code>{{ sequence }}</code></td><td>{{ changes }}</td><td>{{ number(nights) }}</td>
+        <td><meter min="0" max="1" value="{{ nights/total }}">{{ '{:.1%}'.format(nights/total) }}</meter> {{ '{:.1%}'.format(nights/total) }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p>No listing-night appears in every snapshot in this archive.</p>{% endif %}
+</section>
+<section class="card">
+  <h2>Snapshot coverage and sources</h2>
+  <div class="scroll"><table class="data">
+    <thead><tr><th scope="col">Snapshot</th><th scope="col">First stay date</th><th scope="col">Last stay date</th>
+      <th scope="col">Listing-nights with listing metadata</th></tr></thead>
+    <tbody>{% for day, nights, first, last in data.inventory %}
+      <tr><th scope="row">{{ day }}</th><td>{{ first or '—' }}</td><td>{{ last or '—' }}</td><td>{{ number(nights) }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <details><summary>Source files and SHA-256 fingerprints</summary><ul>
+    {% for day, name, digest in data.sources %}
+    <li><a href="https://data.insideairbnb.com/turkey/marmara/istanbul/{{ day }}/data/{{ name }}">{{ day }} · {{ name }}</a> <code class="fingerprint">{{ digest }}</code></li>
+    {% endfor %}
+  </ul></details>
+</section>
+{% endblock %}
