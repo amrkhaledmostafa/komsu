@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Komşu Prime · Forecast challenges{% endblock %}
+{% block body %}
+<h1>Forecast challenges</h1>
+<p>Forecasts are committed before grading. The seal binds the prediction file, source hashes, model and scoring protocol.
+Share it with an independent evaluator before they release the outcome to establish the order of events.</p>
+{% for bundle in bundles %}
+{% set model=bundle.manifest %}
+<section class="card">
+  <h2>{{ model.city }} · {{ 'Evaluator reveal' if model.target else 'Next published snapshot' }}</h2>
+  <p>Baseline {{ model.baseline }} · {{ "{:,}".format(model.rows) }} forecast listing-nights · {{ model.training_intervals }} training intervals ending {{ model.training_end }}.</p>
+  <p>{{ "Reveal date " ~ model.target if model.target else "Grading waits for the first more recent snapshot ingested for this city." }}</p>
+  <p>Commitment <code class="fingerprint">{{ bundle.seal }}</code></p>
+  <p><strong>{{ 'Graded' if bundle.report else 'Awaiting outcome' }}</strong></p>
+  {% if bundle.report %}
+  <p>{{ "{:,}".format(bundle.report.scored) }} scored · {{ "{:,}".format(bundle.report.unobserved) }} unobserved.
+  Brier score {{ "%.4f"|format(bundle.report.model_brier) }} for the model, {{ "%.4f"|format(bundle.report.historical_brier) }} for historical rates,
+  and {{ "%.4f"|format(bundle.report.persistence_brier) }} for persistence. Lower values indicate less probability error.</p>
+  {% endif %}
+  {% if model.target and not bundle.report %}
+  <details><summary>Show grading command</summary>
+    <p>Use the seal recorded before reveal. The evaluator supplies a folder containing the dated calendar and listings files.</p>
+    <code>python main.py grade-challenge --bundle out/challenges/{{ bundle.name }} --outcome EVALUATOR_FOLDER --reveal {{ model.target }} --seal {{ bundle.seal }}</code>
+  </details>
+  {% endif %}
+</section>
+{% else %}<p>No committed challenges. Run <code>python main.py freeze-challenge --help</code> to set one up.</p>{% endfor %}
+{% endblock %}

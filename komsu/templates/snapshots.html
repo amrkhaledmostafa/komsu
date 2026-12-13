@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}Komşu Prime · Snapshots{% endblock %}
+{% block attribution %}Source <a href="https://insideairbnb.com/get-the-data/">Inside Airbnb</a> · Istanbul{% endblock %}
+{% block body %}
+<h1>How availability changed</h1>
+<p>Follow the same Istanbul listing and stay date from {{ data.earlier }} to {{ data.later }}.
+Unavailable nights can be booked or blocked by hosts. District, room type, and price bands use the earlier snapshot.</p>
+<section class="card">
+  <h2>Explore districts and stay months</h2>
+  <form class="snapshot-filters" method="get">
+    <label>District <select name="district"><option value="">All districts</option>
+      {% for option in data.districts %}<option{% if district == option %} selected{% endif %}>{{ option }}</option>{% endfor %}
+    </select></label>
+    <label>Stay month <select name="month"><option value="">All months</option>
+      {% for option in data.months %}<option value="{{ option.strftime('%Y-%m') }}"{% if month == option %} selected{% endif %}>{{ option.strftime('%B %Y') }}</option>{% endfor %}
+    </select></label>
+    <label>Room type <select name="room"><option value="">All room types</option>
+      {% for option in data.rooms %}<option{% if room == option %} selected{% endif %}>{{ option }}</option>{% endfor %}
+    </select></label>
+    <button type="submit">Apply filters</button>
+  </form>
+  <p>Each cell shows the change in unavailable share across matched nights, in percentage points. Positive values mean more nights were unavailable in the later snapshot. Cells with fewer than 100 matched nights are muted.</p>
+  <div class="scroll heat-scroll">
+    <table class="heat">
+      <thead><tr><th scope="col">District</th>{% for day in data.months %}<th scope="col">{{ day.strftime('%b %Y') }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for name in data.districts %}
+        <tr><th scope="row">{{ name }}</th>
+          {% for day in data.months %}
+          {% set cell = cells.get((name, day)) %}
+          <td>{% if cell %}
+            {% set alpha = 0.12 + 0.48 * ((cell[1] | abs) / scale) %}
+            <a href="{{ url_for('snapshot_dashboard', district=name, room=room, month=day.strftime('%Y-%m')) }}#changes"
+               title="{{ name }}, {{ day.strftime('%B %Y') }} · {{ '{:,}'.format(cell[0]) }} matched nights"
+               {% if cell[0] >= 100 %}style="background:rgba({{ '223,122,74' if cell[1] > 0 else '101,156,133' }},{{ alpha }})"{% endif %}
+               {% if name == district and day == month %}aria-current="true"{% endif %}>{{ "%+.1f"|format(cell[1]) }}</a>
+            {% else %}<span aria-label="No matched nights">–</span>{% endif %}</td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% macro rate(number, base) %}{{ '{:.1%}'.format(number / base) if base else '—' }}{% endmacro %}
+<section class="card" id="changes">
+  <h2>Changes · {{ district or 'Istanbul' }}{% if month %} · {{ month.strftime('%B %Y') }}{% endif %}</h2>
+  {% if totals.pairs %}
+  <p><strong>{{ "{:,}".format(totals.pairs) }}</strong> matched listing-nights.</p>
+  <ul>
+    <li><strong>{{ "{:,}".format(totals.became_unavailable) }}</strong> became unavailable, {{ rate(totals.became_unavailable, totals.initially_available) }} of {{ "{:,}".format(totals.initially_available) }} initially available nights.</li>
+    <li><strong>{{ "{:,}".format(totals.became_available) }}</strong> became available, {{ rate(totals.became_available, totals.pairs - totals.initially_available) }} of {{ "{:,}".format(totals.pairs - totals.initially_available) }} initially unavailable nights.</li>
+  </ul>
+  {{ chart | safe }}
+  <div class="scroll"><table class="data">
+    <thead><tr><th scope="col">Stay month</th><th scope="col">Matched</th><th scope="col">Became unavailable</th><th scope="col">Became available</th></tr></thead>
+    <tbody>{% for row in months %}
+      <tr><td>{{ row.month.strftime('%B %Y') }}</td><td>{{ "{:,}".format(row.pairs) }}</td>
+        <td>{{ "{:,}".format(row.became_unavailable) }}</td><td>{{ "{:,}".format(row.became_available) }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <p><a href="{{ url_for('snapshot_dashboard', district=district, room=room, month=month.strftime('%Y-%m') if month else '', format='csv') }}">Download monthly data as CSV</a></p>
+  {% else %}<p>No matched nights for these filters.</p>{% endif %}
+</section>
+<section class="card">
+  <h2>Availability changes by listing price</h2>
+  {% if not (district and room and month) %}
+  <p>Select a district, stay month, and room type to compare price groups.</p>
+  {% elif data.cohorts | length < 2 or data.cohorts | map(attribute=1) | min < 10 %}
+  <p>This selection needs at least 10 priced listings in each group for comparison.</p>
+  {% else %}
+  <p>Groups are based on the earlier listing price within the same district and room type. Prices tied at the median stay in the same group.</p>
+  <div class="scroll"><table class="data">
+    <thead><tr><th scope="col">Price group</th><th scope="col">Listings</th><th scope="col">Matched nights</th>
+      <th scope="col">Share of initially available nights that closed</th><th scope="col">Share of initially unavailable nights that opened</th></tr></thead>
+    <tbody>{% for label, listings, pairs, initial, closed, opened in data.cohorts %}
+      <tr><td>{{ label }}</td><td>{{ listings }}</td><td>{{ "{:,}".format(pairs) }}</td>
+        <td>{{ rate(closed, initial) }} ({{ closed }}/{{ initial }})</td><td>{{ rate(opened, pairs-initial) }} ({{ opened }}/{{ pairs-initial }})</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+</section>
+<section class="card" id="night">
+  <h2>Look up a listing-night</h2>
+  <form class="snapshot-filters" method="get" action="{{ url_for('snapshot_dashboard') }}#night">
+    <input type="hidden" name="district" value="{{ district }}">
+    <input type="hidden" name="room" value="{{ room }}">
+    <input type="hidden" name="month" value="{{ month.strftime('%Y-%m') if month else '' }}">
+    <label>Listing ID <input name="listing_id" inputmode="numeric" pattern="[0-9]+" required value="{{ data.listing_id or '' }}"></label>
+    <label>Stay date <input name="stay_date" type="date" required value="{{ data.stay_date or '' }}"></label>
+    <button type="submit">Compare</button>
+  </form>
+  {% if data.record %}
+  {% set listing_id, night, district_name, room_name, before, after, before_price, after_price = data.record %}
+  <p>Listing {{ listing_id }} · {{ night }} · {{ district_name or 'Unknown district' }} · {{ room_name or 'Unknown room type' }}</p>
+  <table class="data">
+    <thead><tr><th scope="col">Snapshot</th><th scope="col">Availability</th><th scope="col">Listing price (TRY)</th></tr></thead>
+    <tbody>
+      <tr><td>{{ data.earlier }}</td><td>{{ 'Available' if before else 'Unavailable' }}</td><td>{{ '{:,.2f}'.format(before_price) if before_price else '—' }}</td></tr>
+      <tr><td>{{ data.later }}</td><td>{{ 'Available' if after else 'Unavailable' }}</td><td>{{ '{:,.2f}'.format(after_price) if after_price else '—' }}</td></tr>
+    </tbody>
+  </table>
+  <p><a href="{{ url_for('timeline_dashboard', listing_id=listing_id, stay_date=night) }}#history">See this listing-night across all snapshots</a></p>
+  <p>Listing prices come from the listing snapshots. The calendar does not include a price for the selected night.</p>
+  {% elif data.listing_id %}<p>That listing and stay date do not appear together in both snapshots.</p>{% endif %}
+  {% if data.examples %}
+  <details><summary>Show changed night examples</summary><ul>
+  {% for identifier, day, before, after in data.examples %}
+  <li><a href="{{ url_for('snapshot_dashboard', district=district, room=room, month=month.strftime('%Y-%m') if month else '', listing_id=identifier, stay_date=day) }}#night">{{ identifier }} · {{ day }}</a> · {{ 'Available to unavailable' if before else 'Unavailable to available' }}</li>
+  {% endfor %}
+  </ul></details>
+  {% endif %}
+</section>
+<section class="card">
+  <h2>Sources and run history</h2>
+  <p>Published run <code>{{ data.run_id }}</code>. {{ "{:,}".format(data.coverage[2]) }} shared listing IDs,
+    {{ "{:,}".format(data.coverage[0]) }} earlier only and {{ "{:,}".format(data.coverage[1]) }} later only.</p>
+  <details><summary>Source file fingerprints</summary><ul>
+  {% for stamp, name, digest in data.sources %}
+  <li><a href="https://data.insideairbnb.com/turkey/marmara/istanbul/{{ stamp }}/data/{{ name }}">{{ stamp }} · {{ name }}</a> <code class="fingerprint">{{ digest }}</code></li>
+  {% endfor %}
+  </ul></details>
+  <details><summary>Recent build attempts (UTC)</summary><div class="scroll"><table class="data">
+    <thead><tr><th scope="col">Run</th><th scope="col">Started</th><th scope="col">Status</th><th scope="col">Result</th></tr></thead>
+    <tbody>{% for id, started, status, detail in data.runs %}
+      <tr><td>{{ id }}</td><td>{{ started }}</td><td>{{ status }}</td><td>{{ detail }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div></details>
+</section>
+{% endblock %}

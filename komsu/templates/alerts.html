@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Alerts{% endblock %}
+{% block head %}<style>
+.notes { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:12px; margin-bottom:16px; }
+.note { display:block; background:#fff; border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:10px;
+        padding:12px 14px; color:inherit; text-decoration:none; }
+.note:hover, .note.on { border-color:var(--accent); background:#fffaf5; }
+.note b { display:block; font-size:22px; color:var(--accent); }
+.note span { display:block; font-size:13px; }
+.note small { color:#8a9184; font-size:11px; }
+.rejected td:nth-child(n+5) { white-space:normal; font-family:inherit; }
+</style>{% endblock %}
+{% block body %}
+<section class="intro">
+  <h1>What the cleaning rejected</h1>
+  <p class="lead">Every value a cleaning step set to missing or flagged, with its listing and the value it had in the raw file.
+    The same alerts can go to a phone with <code>python main.py run --notify</code>.</p>
+</section>
+
+<section class="notes">
+  {% for a in alerts %}
+  <a class="note {{ 'on' if chosen == a.step|string }}" href="{{ url_for('alerts', step=a.step) }}">
+    <b>{{ "{:,}".format(a.rows) }}</b><span>{{ a.message }}</span><small>{{ a.sent_at }}</small>
+  </a>
+  {% else %}
+  <p>Nothing was rejected.</p>
+  {% endfor %}
+</section>
+
+<section class="card wide">
+  <h2>{% if chosen %}Step {{ chosen }}{% else %}All rejected values{% endif %}
+    <small>{{ "{:,}".format(total) }} rows{% if total > rows|length %}, first {{ rows|length }} shown{% endif %}</small></h2>
+  {% if chosen %}<p><a href="{{ url_for('alerts') }}">← all alerts</a></p>{% endif %}
+  <div class="scroll"><table class="data rejected">
+    <tr><th>Step</th><th>Listing</th><th>Column</th><th>Raw value</th><th>Kept as</th><th>Why</th></tr>
+    {% for r in rows %}
+    <tr><td>{{ r.step }}</td><td>{{ r.listing_id }}</td><td>{{ r.column }}</td><td><code>{{ r.raw_value }}</code></td>
+      <td>{{ r.kept_as }}</td><td>{{ r.reason }}</td></tr>
+    {% endfor %}
+  </table></div>
+</section>
+{% endblock %}
