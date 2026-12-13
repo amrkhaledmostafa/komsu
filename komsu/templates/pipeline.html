@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Pipeline{% endblock %}
+{% block body %}
+<section class="intro">
+  <h1>The pipeline, from messy file to dashboard</h1>
+  <ol class="flow">
+    <li><b>1 · Messy data</b><span>listings.csv.gz · 23,485 rows · 106 columns</span></li>
+    <li><b>2 · Cleaning</b><span>{{ steps|length }} steps in pandas</span></li>
+    <li><b>3 · Database</b><span>SQLite · {{ tables|length }} tables</span></li>
+    <li><b>4 · Dashboard</b><span><a href="{{ url_for('dashboard') }}">open it</a></span></li>
+  </ol>
+</section>
+
+<section class="card">
+  <h2>1 · The messy data, as it arrives</h2>
+  <p class="why">Eight random rows of the raw file, only the columns that need cleaning.</p>
+  <div class="scroll">
+    <table class="data">
+      <tr>{% for c in raw.columns %}<th>{{ c }}</th>{% endfor %}</tr>
+      {% for row in raw.itertuples(index=False) %}
+      <tr>{% for v in row %}<td>{{ v if v == v and v is not none else "NaN" }}</td>{% endfor %}</tr>
+      {% endfor %}
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <h2>2 · Every cleaning step</h2>
+  <div class="steps">
+    {% for s in steps %}
+    <div class="step">
+      <p class="num">{{ s.number }}</p>
+      <div>
+        <h3>{{ s.title }} <small>{{ s.column }}</small></h3>
+        <p><b>Problem:</b> {{ s.problem }}</p>
+        <p><b>What it caused:</b> {{ s.effect }}</p>
+        <p><b>Fix:</b> {{ s.fix }}</p>
+        {% if s.number in snippets %}
+        {% set code = snippets[s.number] %}
+        <details id="step-{{ s.number }}">
+          <summary>Show code · {{ code.location }}</summary>
+          <pre class="scroll"><code>def {{ code.name }}({{ code.text }}</code></pre>
+        </details>
+        {% endif %}
+        <p class="meta">{{ "{:,}".format(s.rows) }} {{ "columns" if s.number == 1 else "values" }} touched
+          {% if s.before not in ["", "-"] %} · <code>{{ s.before }}</code> → <code>{{ s.after }}</code>{% endif %}</p>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="card">
+  <h2>3 · The database</h2>
+  <table class="data narrow">
+    <tr><th>table</th><th>rows</th><th>columns</th></tr>
+    {% for t in tables %}<tr><td>{{ t.table }}</td><td>{{ "{:,}".format(t.rows) }}</td><td>{{ t.columns }}</td></tr>{% endfor %}
+  </table>
+  {% if parquet %}
+  <p class="why">And the large data set: calendar.parquet, {{ "{:,}".format(parquet.rows) }} rows,
+    {{ parquet.columns }} columns, {{ "%.1f"|format(parquet.mb) }} MB (the CSV was 382 MB).
+    read_parquet.py loads only 3 columns and the rows of active listings.</p>
+  {% else %}
+  <p class="why">The calendar Parquet file is not built yet: <code>python main.py download</code>, then
+    <code>python main.py calendar</code> and <code>python read_parquet.py</code>.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>4 · The dashboard</h2>
+  <p><a class="button" href="{{ url_for('dashboard') }}">Open the dashboard →</a></p>
+</section>
+{% endblock %}

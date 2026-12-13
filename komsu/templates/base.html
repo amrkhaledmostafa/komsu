@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Komşu{% endblock %} · Istanbul Airbnb</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('plotly') }}"></script>
+  <style>
+  .more { margin:8px 0 0; font-size:14px; } .card a, .more a { color:var(--accent); }
+  .badge { background:var(--accent); color:#fff; border-radius:9px; padding:0 7px; font-size:12px; margin-left:2px; }</style>
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <header>
+    <a class="brand" href="{{ url_for('dashboard') }}">Komşu<span>.</span></a>
+    <nav>
+      <a href="{{ url_for('dashboard') }}" class="{{ 'on' if request.endpoint == 'dashboard' }}">Dashboard</a>
+      <a href="{{ url_for('alerts') }}" class="{{ 'on' if request.endpoint == 'alerts' }}">Alerts{% if alert_count %} <span class="badge">{{ alert_count }}</span>{% endif %}</a>
+      <a href="{{ url_for('snapshot_dashboard') }}" class="{{ 'on' if request.endpoint == 'snapshot_dashboard' }}">Snapshots</a>
+      <a href="{{ url_for('timeline_dashboard') }}" class="{{ 'on' if request.endpoint == 'timeline_dashboard' }}">Timeline</a>
+      <a href="{{ url_for('snapshot_insights') }}" class="{{ 'on' if request.endpoint == 'snapshot_insights' }}">Insights</a>
+      <a href="{{ url_for('research_dashboard') }}" class="{{ 'on' if request.endpoint == 'research_dashboard' }}">Research</a>
+      <a href="{{ url_for('challenges_dashboard') }}" class="{{ 'on' if request.endpoint == 'challenges_dashboard' }}">Challenges</a>
+      <a href="{{ url_for('forecast_dashboard') }}" class="{{ 'on' if request.endpoint == 'forecast_dashboard' }}">Forecast</a>
+      <a href="{{ url_for('pipeline') }}" class="{{ 'on' if request.endpoint == 'pipeline' }}">Pipeline</a>
+      <a href="{{ url_for('run_page') }}" class="{{ 'on' if request.endpoint == 'run_page' }}">Run</a>
+    </nav>
+  </header>
+  <main>{% block body %}{% endblock %}</main>
+  <footer>{% block attribution %}Data: Inside Airbnb, Istanbul listings scraped 19–25 May 2020 (CC BY 4.0). Prices in Turkish lira.{% endblock %}</footer>
+</body>
+</html>

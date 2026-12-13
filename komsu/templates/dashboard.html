@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block head %}<style>
+.run h2 small { font-size:14px; font-weight:400; color:#5f685a; }
+.panes { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; }
+.pane { border:1px solid var(--line); border-top:4px solid var(--olive); border-radius:8px; padding:12px 14px; background:var(--bg); }
+.pane.bad { border-top-color:var(--accent); } .pane.good { border-top-color:#3d7a3a; }
+.pane h3 { margin:0 0 4px; font-size:13px; text-transform:uppercase; letter-spacing:.5px; color:#5f685a; }
+.pane > b { display:block; font-size:26px; color:var(--ink); }
+.pane p { margin:4px 0; font-size:13px; } .pane b.small { font-size:13px; }
+.checks { list-style:none; margin:6px 0 0; padding:0; font-size:12px; line-height:1.5; }
+.checks .ok { color:#3d7a3a; } .checks .no { color:var(--accent); font-weight:700; }
+.mini { border-collapse:collapse; font-size:12px; margin-top:6px; width:100%; }
+.mini th, .mini td { text-align:right; padding:2px 6px; border-bottom:1px solid var(--line); } .mini th:first-child, .mini td:first-child { text-align:left; }
+.answer { font-size:17px; font-weight:600; color:var(--ink); background:#eef0e6; border-left:4px solid var(--olive); padding:10px 14px; margin:10px 0; }
+.two { display:grid; grid-template-columns:2fr 3fr; gap:16px; }
+.filter label { margin-left:10px; } .filter label:first-of-type { margin-left:0; }
+.why.small { font-size:12px; }
+@media (max-width:900px) { .panes, .two { grid-template-columns:1fr; } }
+</style>{% endblock %}
+{% block body %}
+<section class="intro">
+  <h1>Who is renting next door?</h1>
+  <p class="lead">Istanbul’s Airbnb market, after 22 cleaning steps.
+    {% if chosen %}Showing <b>{{ chosen }}</b> only.{% else %}Showing all 39 districts.{% endif %}</p>
+  <form method="get" class="filter">
+    <label for="district">District</label>
+    <select id="district" name="district" onchange="this.form.submit()">
+      <option value="">All of Istanbul</option>
+      {% for d in districts %}<option value="{{ d }}" {{ 'selected' if d == chosen }}>{{ d }}</option>{% endfor %}
+    </select>
+    <noscript><button type="submit">Show</button></noscript>
+  </form>
+</section>
+
+
+{% if run %}
+<section class="run card wide">
+  <h2>The pipeline’s last run <small>run #{{ run.number }}, {{ run.run_at.replace("T", " ") }}</small></h2>
+  <div class="panes">
+    <div class="pane">
+      <h3>Run time</h3>
+      <b>{{ "%.1f"|format(run.seconds) }} s</b>
+      <p>{% if run.resumed != "-" %}Went on from saved stages: {{ run.resumed }}.{% else %}All stages run from the start.{% endif %}</p>
+      {% if run.batches %}<p>Calendar: {{ "%.1f"|format(run.batches.seconds) }} s for {{ run.batches.count }} batches.</p>{% endif %}
+    </div>
+    <div class="pane">
+      <h3>Rows read</h3>
+      <b>{{ "{:,}".format(run.rows_read) }}</b>
+      <p>listings × {{ run.columns_read }} columns; {{ "{:,}".format(run.rows_kept) }} kept, {{ run.rows_removed }} removed (outside Istanbul).</p>
+      {% if run.batches %}<p>Calendar: {{ "{:,}".format(run.batches.rows) }} rows, {{ "{:,}".format(run.batches.kept) }} kept.</p>{% endif %}
+    </div>
+    <div class="pane {{ 'bad' if run.values_rejected }}">
+      <h3>Rejected</h3>
+      <b>{{ "{:,}".format(run.values_rejected) }}</b>
+      <p>values set to missing or flagged, in {{ run.alerts }} alerts. <a href="{{ url_for('alerts') }}">See each one →</a></p>
+    </div>
+    <div class="pane {{ 'bad' if run.checks_passed < run.checks_total else 'good' }}">
+      <h3>Checks after cleaning</h3>
+      <b>{{ run.checks_passed }} / {{ run.checks_total }}</b>
+      <ul class="checks">{% for c in run.checks %}<li class="{{ 'ok' if c.passed else 'no' }}">{{ '✓' if c.passed else '✗' }} {{ c.check }}{% if not c.passed %} ({{ "{:,}".format(c.failing_rows) }} rows){% endif %}</li>{% endfor %}</ul>
+    </div>
+    <div class="pane">
+      <h3>Dates</h3>
+      <p>Scraped <b class="small">{{ run.scraped_from }} – {{ run.scraped_to }}</b></p>
+      <p>Reviews <b class="small">{{ run.reviews_from }} – {{ run.reviews_to }}</b></p>
+      {% if run.calendar_from %}<p>Calendar <b class="small">{{ run.calendar_from }} – {{ run.calendar_to }}</b></p>{% endif %}
+    </div>
+    <div class="pane {{ 'bad' if run.batches and (run.batches.within or run.batches.across) else 'good' }}">
+      <h3>Duplicates</h3>
+      {% if run.batches %}
+      <b>{{ "{:,}".format(run.batches.across + run.batches.within + run.duplicate_listings) }}</b>
+      <p>{{ run.duplicate_listings }} repeated listing ids; calendar: {{ "{:,}".format(run.batches.across) }} nights already in an earlier batch,
+        {{ "{:,}".format(run.batches.within) }} twice inside one batch.</p>
+      <table class="mini"><tr><th>Batch</th><th>Rows</th><th>Repeats of earlier</th><th>s</th></tr>
+        {% for b in run.batches.rows_list %}<tr><td>{{ b.batch }}</td><td>{{ "{:,}".format(b.rows_read) }}</td><td>{{ b.duplicates_of_earlier_batches }}</td><td>{{ b.seconds }}</td></tr>{% endfor %}
+      </table>
+      {% else %}
+      <b>{{ run.duplicate_listings }}</b><p>repeated listing ids. Run <code>python main.py calendar</code> to check the calendar’s batches too.</p>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<section class="kpis">
+  <div class="kpi"><b>{{ "{:,}".format(kpi.listings) }}</b><span>listings</span></div>
+  <div class="kpi"><b>{{ "{:.0%}".format(kpi.active) }}</b><span>had a guest in the last 12 months</span></div>
+  <div class="kpi"><b>{{ "{:,}".format(kpi.hosts) }}</b><span>hosts</span></div>
+  <div class="kpi"><b>{{ "{:,.0f}".format(kpi.median_price) if kpi.median_price == kpi.median_price else "–" }} TRY</b><span>median price a night</span></div>
+  <div class="kpi"><b>{{ "{:.0%}".format(kpi.entire) }}</b><span>are entire homes</span></div>
+  <div class="kpi accent"><b>{{ "{:.0%}".format(kpi.multi_share) }}</b><span>belong to hosts with 2+ listings</span></div>
+</section>
+
+<section class="grid">
+  <article class="card wide">
+    <h2>Where the listings are</h2>
+    <p class="why">Binned density, not a scatter plot: 23,000 dots fall on top of each other, so a scatter shows one
+      blob. Counting the listings in each small square shows where they pile up: Beyoğlu and Fatih, on both
+      sides of the Golden Horn.</p>
+    {{ figures.map | safe }}
+  </article>
+
+  {% if figures.districts %}
+  <article class="card">
+    <h2>Three districts hold half of Istanbul’s Airbnbs</h2>
+    <p class="why">Horizontal bars compare counts between districts; the colours split each bar by room type.</p>
+    {{ figures.districts | safe }}
+  </article>
+  {% endif %}
+
+  <article class="card">
+    <h2>Half of the listings belong to hosts with more than one</h2>
+    <p class="why">Share of all listings by how many listings their host runs. Bars keep the sizes in order; a pie would not.</p>
+    {{ figures.hosts | safe }}
+  </article>
+
+  <article class="card">
+    <h2>What a night costs</h2>
+    <p class="why">A box plot on a log axis: prices run from 20 to 20,000 TRY, so the mean says little. The line in
+      each box is the median. Unbelievable prices are left out.</p>
+    {{ figures.prices | safe }}
+  </article>
+
+  {% if figures.calendar %}
+  <article class="card">
+    <h2>The next 12 months, from the 8.5-million-row calendar</h2>
+    <p class="why">A line, because months come in order. “Unavailable” means booked by a guest <i>or</i> closed by the host:
+      the calendar cannot tell them apart.</p>
+    {{ figures.calendar | safe }}
+  </article>
+  {% endif %}
+
+
+  {% if halves %}
+  <article class="card wide" id="halves">
+    <h2>Cheaper or pricier: which listings have more unavailable nights?</h2>
+    <p class="why">Pick a district and a month. Its active listings are split by price into two halves of the same size,
+      and we count the nights the calendar marks <b>unavailable</b>: booked by a guest <i>or</i> closed by the host, the
+      data cannot tell which, so we do not say “booked”. Two bars, because there are two groups to compare; the line
+      shows whether the month is typical. Choosing one room type removes the gap that comes only from mixing rooms
+      and whole homes.</p>
+    <form method="get" action="{{ url_for('dashboard') }}#halves" class="filter">
+      {% if chosen %}<input type="hidden" name="district" value="{{ chosen }}">{% endif %}
+      <label for="c_district">District</label>
+      <select id="c_district" name="c_district" onchange="this.form.submit()">
+        {% for d in districts %}<option value="{{ d }}" {{ 'selected' if d == halves.district }}>{{ d }}</option>{% endfor %}
+      </select>
+      <label for="c_month">Month</label>
+      <select id="c_month" name="c_month" onchange="this.form.submit()">
+        {% for m in halves.months %}<option value="{{ m }}" {{ 'selected' if m == halves.month }}>{{ m }}</option>{% endfor %}
+      </select>
+      <label for="c_room">Rooms</label>
+      <select id="c_room" name="c_room" onchange="this.form.submit()">
+        <option value="">All room types</option>
+        {% for r in halves.rooms %}<option value="{{ r }}" {{ 'selected' if r == halves.room }}>{{ r }}</option>{% endfor %}
+      </select>
+      <noscript><button type="submit">Show</button></noscript>
+    </form>
+    {% if halves.error %}
+    <p class="answer">{{ halves.error }} Pick a bigger district or all room types.</p>
+    {% else %}
+    <p class="answer">{{ halves.sentence }}</p>
+    <div class="two">
+      <div>{{ figures.halves | safe }}</div>
+      <div>{{ figures.halves_months | safe }}</div>
+    </div>
+    <p class="why small">Prices: cheaper half {{ "{:,.0f}".format(halves.month_table.min_price[0]) }}–{{ "{:,.0f}".format(halves.month_table.max_price[0]) }} TRY,
+      pricier half {{ "{:,.0f}".format(halves.month_table.min_price[1]) }}–{{ "{:,.0f}".format(halves.month_table.max_price[1]) }} TRY a night.
+      The calendar was scraped in May 2020, so later months show what was already unavailable then.</p>
+    {% endif %}
+  </article>
+  {% endif %}
+
+  <article class="card alerts">
+    <h2>Alerts</h2>
+    <p class="why">Hosts with 10 or more listings, most entire homes first (shown by Airbnb host id).</p>
+    <ul>
+      {% for h in alerts %}
+      <li>Host <b>#{{ h.host_id }}</b> runs {{ h.listings }} listings, {{ h.entire_homes }} of them entire homes.</li>
+      {% else %}
+      <li>No host with 10 or more listings here.</li>
+      {% endfor %}
+      <li><b>{{ "{:,}".format(inactive) }}</b> listings had no guest in 12 months (ghost listings).</li>
+      <li><b>{{ suspect }}</b> unbelievable prices (under 20 or over 20,000 TRY a night) are left out of the price charts.</li>
+    </ul>
+    {% if alert_count %}<p class="more"><a href="{{ url_for('alerts') }}">Every value the cleaning rejected →</a></p>{% endif %}
+  </article>
+</section>
+{% endblock %}

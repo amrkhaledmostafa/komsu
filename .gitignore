@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+out/
+.venv/
+data/raw/calendar.csv
+data/raw/snapshots/
+data/raw/athens/
+data/raw/barcelona/
+data/raw/athens-policy/

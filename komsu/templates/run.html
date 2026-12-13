@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Run{% endblock %}
+{% block head %}<style>
+.runbar { display:flex; align-items:center; gap:16px; margin:6px 0 18px; flex-wrap:wrap; }
+.runbar button { font:inherit; font-weight:700; background:var(--ink); color:#fff; border:0; border-radius:8px; padding:10px 22px; cursor:pointer; }
+.runbar button:disabled { opacity:.5; cursor:default; }
+.runbar .speed { font-size:14px; color:#5f685a; }
+.stages { display:grid; grid-template-columns:repeat(5, 1fr); gap:10px; margin-bottom:16px; }
+.stage { border:1px solid var(--line); border-top:4px solid var(--line); border-radius:8px; padding:10px 12px; background:#fff; font-size:14px; }
+.stage b { display:block; font-size:12px; text-transform:uppercase; letter-spacing:.5px; color:#5f685a; }
+.stage.now { border-top-color:var(--accent); } .stage.done { border-top-color:#3d7a3a; } .stage.bad { border-top-color:var(--accent); background:#fff6f2; }
+.stage span { display:block; margin-top:4px; font-weight:600; }
+.progress { height:8px; background:var(--line); border-radius:4px; overflow:hidden; margin-bottom:16px; }
+.progress div { height:100%; width:0; background:var(--olive); transition:width .2s; }
+#log td { font-family:inherit; white-space:normal; font-size:13px; vertical-align:top; }
+#log td:nth-child(3) { max-width:260px; color:#5f685a; }
+#log td:nth-child(5) { max-width:300px; word-break:break-word; }
+#log td.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+#log tr.stage-head td { background:#eef0e6; font-weight:700; }
+#log tr.bad td { color:var(--accent); font-weight:700; }
+#log tr.new { animation:flash 1s ease-out; }
+@keyframes flash { from { background:#fff1c9; } to { background:transparent; } }
+#log code { font-size:12px; }
+.result { font-size:17px; font-weight:600; border-left:4px solid var(--olive); background:#eef0e6; padding:10px 14px; margin-top:14px; display:none; }
+.result.bad { border-left-color:var(--accent); background:#fff6f2; }
+@media (max-width:900px) { .stages { grid-template-columns:1fr 1fr; } }
+</style>{% endblock %}
+{% block body %}
+<section class="intro">
+  <h1>Run the pipeline</h1>
+  <p class="lead">The same pipeline as <code>python main.py run</code>, started from here. Every stage reports what it did
+    the moment it is done: the raw file <code>{{ raw_file }}</code>, each of the 22 cleaning steps with a real before → after
+    example, the rejected values, the checks, and the database.</p>
+</section>
+
+<div class="runbar">
+  <button id="go" type="button">Run now</button>
+  <label class="speed"><input type="checkbox" id="slow" checked> show the steps one by one (for presenting)</label>
+  <span id="state" class="speed" aria-live="polite">Not started.</span>
+</div>
+
+<div class="stages">
+  {% for s in stages %}<div class="stage" id="stage-{{ loop.index }}"><b>{{ loop.index }}</b><span>{{ s }}</span></div>{% endfor %}
+</div>
+<div class="progress" aria-hidden="true"><div id="bar"></div></div>
+
+<section class="card wide">
+  <div class="scroll"><table class="data" id="log">
+    <tr><th>Stage</th><th>What happened</th><th>Column / detail</th><th>Rows</th><th>Before → after</th><th>ms</th></tr>
+  </table></div>
+  <p class="result" id="result"></p>
+</section>
+
+<script>
+(() => {
+  const EXPECTED = 42;                      // about this many events in a full run, for the progress bar
+  const go = document.getElementById("go"), log = document.getElementById("log"), state = document.getElementById("state");
+  const bar = document.getElementById("bar"), result = document.getElementById("result"), slow = document.getElementById("slow");
+  let since = 0, queue = [], shown = 0, finished = null, lastStage = 0, timer = null;
+  const text = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+
+  function stageBox(n, cls) {
+    for (let i = 1; i <= 5; i++) {
+      const box = document.getElementById("stage-" + i);
+      box.classList.remove("now");
+      if (i < n) box.classList.add("done");
+    }
+    if (n >= 1 && n <= 5) document.getElementById("stage-" + n).classList.add(cls);
+  }
+
+  function show(e) {
+    if (e.stage !== lastStage && e.stage > 0) {
+      lastStage = e.stage; stageBox(e.stage, "now");
+      log.insertAdjacentHTML("beforeend", `<tr class="stage-head"><td colspan="6">${e.stage} · ${text(document.querySelector("#stage-" + e.stage + " span").textContent)}</td></tr>`);
+    }
+    const ex = e.before || e.after ? `<code>${text(e.before)}</code> → <code>${text(e.after)}</code>` : "";
+    const rows = e.rows === null || e.rows === undefined ? "" : Number(e.rows).toLocaleString("en");
+    log.insertAdjacentHTML("beforeend", `<tr class="new ${e.ok ? "" : "bad"}"><td>${e.stage || "!"}</td><td>${text(e.title)}</td>
+      <td>${text(e.detail)}</td><td class="num">${rows}</td><td>${ex}</td><td class="num">${e.ms ? e.ms : ""}</td></tr>`);
+    shown++; bar.style.width = Math.min(100, shown / EXPECTED * 100) + "%";
+    if (!e.ok && e.stage) document.getElementById("stage-" + e.stage).classList.add("bad");
+    log.lastElementChild.scrollIntoView({block: "nearest"});
+  }
+
+  function finish(s) {
+    stageBox(6, "done");
+    bar.style.width = "100%";
+    result.style.display = "block";
+    if (s.state === "done") {
+      result.className = "result";
+      result.innerHTML = `Done in ${s.seconds} s. Saved: ${text(Object.entries(s.counts).map(([t, n]) => t + " " + n.toLocaleString("en")).join(", "))}.
+        Open the <a href="/">dashboard</a>, the <a href="/alerts">alerts</a> or the <a href="/pipeline">pipeline page</a>.`;
+    } else {
+      result.className = "result bad";
+      result.textContent = "The run stopped: " + s.error + " The old database was not touched.";
+    }
+    state.textContent = s.state === "done" ? "Finished." : "Stopped.";
+    go.disabled = false; go.textContent = "Run again";
+  }
+
+  function drain() {                      // shows queued events: one by one when presenting, all at once otherwise
+    const n = slow.checked ? 1 : queue.length;
+    for (let i = 0; i < n && queue.length; i++) show(queue.shift());
+    if (!queue.length && finished) { finish(finished); finished = null; clearInterval(timer); timer = null; }
+  }
+
+  async function poll() {
+    try {
+      const r = await fetch("/run/status?since=" + since);
+      const s = await r.json();
+      since += s.events.length; queue.push(...s.events);
+      if (s.state === "running") { state.textContent = "Running…"; setTimeout(poll, 300); }
+      else finished = s;
+    } catch (err) {
+      state.textContent = "Lost contact with the app: " + err; go.disabled = false;
+    }
+  }
+
+  go.addEventListener("click", async () => {
+    go.disabled = true; state.textContent = "Starting…";
+    since = 0; queue = []; shown = 0; finished = null; lastStage = 0;
+    log.querySelectorAll("tr:not(:first-child)").forEach((tr) => tr.remove());
+    document.querySelectorAll(".stage").forEach((b) => b.classList.remove("now", "done", "bad"));
+    result.style.display = "none"; bar.style.width = "0";
+    const r = await fetch("/run/start", {method: "POST"});
+    if (r.status === 409) { state.textContent = "A run is already going: following it."; }
+    if (!timer) timer = setInterval(drain, 180);
+    poll();
+  });
+})();
+</script>
+{% endblock %}
