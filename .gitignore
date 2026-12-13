@@ -7,3 +7,7 @@ data/raw/snapshots/
 data/raw/athens/
 data/raw/barcelona/
 data/raw/athens-policy/
+
+data/raw/athens-policy/
+data/raw/reference/
+*.zip
