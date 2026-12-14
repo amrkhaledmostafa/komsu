@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Komşu Prime · Policy lab{% endblock %}
+{% block body %}
+<h1>Policy lab · Athens</h1>
+<p>Athens restricted first-time short-term rental registrations in municipal districts 1, 2 and 3 from {{ data.policy_date }}.
+This study tracks Airbnb listings observed in those districts and lets you choose other districts as references.</p>
+<p><a href="{{ data.source }}">Official policy circular</a> · <a href="{{ data.boundaries }}">Athens municipal boundaries</a></p>
+<section class="card">
+<h2>Compare with other districts</h2>
+<form class="snapshot-filters" method="get">
+  {% for area in range(4,8) %}<label>District {{ area }} <input type="checkbox" name="controls" value="{{ area }}"{% if area in data.controls %} checked{% endif %}></label>{% endfor %}
+  <label>Optional placebo date <input type="date" name="placebo" value="{{ data.placebo or '' }}"></label>
+  <button type="submit">Compare</button>
+</form>
+<p>Coverage is {{ data.before_count }} snapshots before the policy and {{ data.after_count }} after. Adjacent reference districts: {{ data.neighbors|join(', ') or 'unavailable' }}.</p>
+{% if data.result %}
+<p>The treated districts' average listings per district changed by {{ "%+.1f"|format(data.result.estimate) }} relative to the reference districts. The change in the gap across the last two pre-policy snapshots was {{ "%+.1f"|format(data.result.pretrend) }}. These are observational contrasts.</p>
+{% else %}
+<p><strong>Effect estimate pending.</strong> The study needs at least two dated snapshots on each side of the policy. The coverage table below shows the available observations.</p>
+{% endif %}
+{% if data.placebo %}
+{% if data.placebo_result %}<p>Pre-policy placebo estimate: {{ "%+.1f"|format(data.placebo_result.estimate) }} listings per district.</p>
+{% else %}<p>The placebo needs at least two pre-policy observations on each side of the selected date.</p>{% endif %}
+{% endif %}
+<div class="scroll"><table class="data">
+<thead><tr><th>Snapshot</th><th>Treated listings</th><th>Selected reference listings</th><th>Adjacent district listings</th><th>Outside or unassigned</th></tr></thead>
+<tbody>{% for row in data.rows %}
+<tr><th>{{ row.date }}</th><td>{{ row.treated }}</td><td>{{ row.control }}</td><td>{{ row.nearby }}</td><td>{{ row.unassigned }}</td></tr>
+{% endfor %}</tbody>
+</table></div>
+<p>Listings in the source are observed platform records. Location uncertainty near municipal boundaries can change district assignment.</p>
+</section>
+{% endblock %}
